@@ -457,6 +457,65 @@ main{
   padding:6px 16px 0;
   text-align:center;
 }
+
+/* ---------- Carte du clavier ---------- */
+.dpad{
+  display:grid;
+  grid-template-columns:repeat(3, 34px);
+  grid-template-rows:repeat(3, 34px);
+  gap:3px;
+  margin:14px 0 6px;
+}
+.dpad-cell{
+  background:#8fa07e;
+  border:1px solid #6f8060;
+  border-radius:5px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#26301c;font-weight:700;
+}
+.dpad-center{background:transparent;border:none;}
+.dpad-label{font-size:12.5px;color:var(--screen-text-dim);margin-top:0;margin-bottom:20px;}
+
+.keyboard-map{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  margin:14px 0 6px;
+}
+.kb-row{display:flex;gap:5px;}
+.keycap{
+  flex:1 1 0;
+  min-width:0;
+  background:linear-gradient(180deg,#54565d,#3a3c42);
+  border:1px solid #1e1f22;
+  border-bottom:2px solid #17181a;
+  border-radius:6px;
+  padding:5px 4px 6px;
+  text-align:center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.keycap-top{height:11px;overflow:hidden;}
+.keycap .sub{
+  font-family:var(--mono);
+  font-size:7.5px;
+  line-height:1;
+  white-space:nowrap;
+}
+.keycap .sub.orange{color:#f0a860;}
+.keycap .main{
+  font-family:var(--mono);
+  font-size:9.5px;
+  font-weight:700;
+  color:#f2f0e6;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  margin-top:2px;
+}
+@media (max-width:520px){
+  .keycap .main{font-size:8px;}
+  .keycap .sub{font-size:6.5px;}
+}
 </style>
 </head>
 <body>
@@ -516,6 +575,48 @@ main{
 <script>
 const K = (t,cls='') => `<span class="k ${cls}">${t}</span>`;
 
+// ---------- Générateur de la carte complète du clavier ----------
+function KB(main, sub2='', suba=''){ return {main, sub2, suba}; }
+const KEYBOARD_ROWS = [
+  [KB('Y=','STAT PLOT'), KB('WINDOW','TBLSET'), KB('ZOOM','FORMAT'), KB('TRACE','CALC'), KB('GRAPH')],
+  [KB('2ND'), KB('MODE','QUIT'), KB('DEL','INS')],
+  [KB('ALPHA'), KB('X,T,θ,n'), KB('STAT','LIST')],
+  [KB('MATH'), KB('APPS'), KB('PRGM','DRAW'), KB('VARS'), KB('CLEAR')],
+  [KB('x⁻¹','MATRIX'), KB('SIN','SIN⁻¹'), KB('COS','COS⁻¹'), KB('TAN','TAN⁻¹'), KB('^')],
+  [KB('x²','√'), KB(','), KB('('), KB(')'), KB('÷')],
+  [KB('LOG','10ˣ'), KB('7'), KB('8'), KB('9'), KB('×')],
+  [KB('LN','eˣ'), KB('4'), KB('5'), KB('6'), KB('−')],
+  [KB('STO▶'), KB('1'), KB('2'), KB('3'), KB('+')],
+  [KB('ON','OFF'), KB('0','CATALOG'), KB('.'), KB('(-)','ANS'), KB('ENTER','ENTRY')],
+];
+function buildKeyboardHTML(){
+  const rows = KEYBOARD_ROWS.map(row=>{
+    const keys = row.map(k=>`
+      <div class="keycap">
+        <div class="keycap-top">
+          <span class="sub orange">${k.sub2||''}</span>
+        </div>
+        <div class="main">${k.main}</div>
+      </div>
+    `).join('');
+    return `<div class="kb-row">${keys}</div>`;
+  }).join('');
+  return `
+  <h3>Comment lire cette carte</h3>
+  <p>Chaque touche est représentée avec, au-dessus en orange, la fonction accessible via ${K('2nd','orange')}. Le pavé directionnel (flèches) est séparé, à droite du clavier réel.</p>
+  <div class="dpad">
+    <div class="dpad-cell"></div><div class="dpad-cell">▲</div><div class="dpad-cell"></div>
+    <div class="dpad-cell">◀</div><div class="dpad-cell dpad-center"></div><div class="dpad-cell">▶</div>
+    <div class="dpad-cell"></div><div class="dpad-cell">▼</div><div class="dpad-cell"></div>
+  </div>
+  <p class="dpad-label">Pavé directionnel : déplace le curseur, navigue dans les menus et sur les graphiques.</p>
+  <h3>Le clavier complet</h3>
+  <div class="keyboard-map">${rows}</div>
+  <div class="tip"><b>À retenir</b>Une touche sans fonction orange affichée n'a pas d'accès 2nd particulier utilisé dans ce guide (elle peut en avoir un, non couvert ici). Pour tout explorer, ${K('2nd','orange')}+${K('0')} ouvre le CATALOG complet.</div>
+  `;
+}
+
+// ---------- Sections ----------
 const sections = [
 {
   id:'decouverte', label:'Découverte', crumb:'CLAVIER · ÉCRAN · PILES',
@@ -607,6 +708,11 @@ ANS*10 ENTER → 30</div>
   `
 },
 {
+  id:'clavier', label:'Carte du clavier', crumb:'RÉFÉRENCE · TOUTES LES TOUCHES',
+  sub:'Toutes les touches du clavier en un coup d’œil, avec leur fonction 2nd.',
+  html: buildKeyboardHTML()
+},
+{
   id:'fractions', label:'Fractions & MATH', crumb:'MATH · FRAC · SIMPLIFY',
   sub:'Le menu MATH, les fractions et l’écriture exacte des résultats.',
   html:`
@@ -630,24 +736,41 @@ MATH ▶Frac ENTER → 3/4</div>
   id:'puissances', label:'Puissances & racines', crumb:'^ · √ · x² · LOG',
   sub:'Élever au carré, à une puissance, racines et logarithmes.',
   html:`
-  <h3>Carré et puissance</h3>
-  <ul>
-    <li>${K('x²')} : élève directement au carré le nombre affiché.</li>
-    <li>${K('^')} : élève à n'importe quelle puissance. Ex : 2 ${K('^')} 5 ENTER → 32.</li>
-  </ul>
-  <div class="tip"><b>À retenir</b>Pour une puissance négative ou une base négative, pense aux parenthèses : ${K('(')}(-)2${K(')')} ${K('^')} 3 donne bien −8, alors que sans parenthèses le résultat peut être faux.</div>
+  <h3>Élever au carré</h3>
+  <p>Touche ${K('x²')}, juste après avoir tapé le nombre :</p>
+  <div class="calc-out">7 x² ENTER → 49
+1.5 x² ENTER → 2.25</div>
+  <h3>Élever à n'importe quelle puissance : ^</h3>
+  <p>Touche ${K('^')} entre la base et l'exposant :</p>
+  <div class="calc-out">2 ^ 5 ENTER → 32
+10 ^ 3 ENTER → 1000
+2 ^ (-) 2 ENTER → .25</div>
+  <ol class="steps">
+    <li>Tape la base, ex : 2.</li>
+    <li>Appuie sur ${K('^')}.</li>
+    <li>Tape l'exposant, ex : 5.</li>
+    <li>Valide avec ${K('ENTER')}.</li>
+  </ol>
+  <div class="warn"><b>Erreur fréquente</b>Pour une base négative, entoure-la de parenthèses : ${K('(')}(-)2${K(')')} ${K('^')} 3 ENTER donne bien −8. Sans parenthèses, (-)2 ${K('^')} 3 est compris comme −(2³) = −8 aussi dans ce cas précis, mais avec un exposant pair le résultat change de signe par erreur : (-)2 ${K('^')} 2 donne −4 au lieu de 4. Prends toujours l'habitude de parenthéser une base négative.</div>
   <h3>Racine carrée</h3>
-  <p>${K('2nd','orange')} + ${K('x²')} (fonction √) : tape la racine puis la valeur, referme la parenthèse automatiquement ouverte si besoin.</p>
-  <div class="calc-out">2nd x² 49 ENTER → 7</div>
-  <h3>Racine n‑ième</h3>
-  <p>Pour une racine cubique ou autre : tape d'abord l'indice, puis ${K('MATH')} → <strong>5: ˣ√</strong>, puis le nombre. Ex : 3 puis MATH 5 puis 27 ENTER → 3 (racine cubique de 27).</p>
-  <h3>Logarithmes et exponentielle</h3>
+  <p>${K('2nd','orange')} + ${K('x²')} (fonction √) : tape la racine puis la valeur.</p>
+  <div class="calc-out">2nd x² 49 ENTER → 7
+2nd x² 2 ENTER → 1.414213562</div>
+  <h3>Racine n‑ième (cubique, etc.)</h3>
+  <p>Tape d'abord l'indice de la racine, puis ${K('MATH')} → <strong>5: ˣ√</strong>, puis le nombre dont tu cherches la racine.</p>
+  <div class="calc-out">3 MATH 5 27 ENTER → 3   (racine cubique de 27)
+4 MATH 5 16 ENTER → 2   (racine 4-ième de 16)</div>
+  <h3>Logarithmes et exponentielles</h3>
   <ul>
     <li>${K('LOG')} : logarithme décimal (base 10).</li>
     <li>${K('2nd','orange')} + ${K('LOG')} (fonction 10^x) : exponentielle en base 10.</li>
     <li>${K('LN')} : logarithme népérien.</li>
     <li>${K('2nd','orange')} + ${K('LN')} (fonction eˣ) : exponentielle en base e.</li>
   </ul>
+  <div class="calc-out">LOG 100 ENTER → 2
+2nd LOG 3 ENTER → 1000   (10³)
+LN 1 ENTER → 0
+2nd LN 1 ENTER → 2.718281828   (e¹)</div>
   `
 },
 {
@@ -669,6 +792,102 @@ A*2 ENTER → 30</div>
   <p>Une touche dédiée, très utilisée en mode graphique, pour taper rapidement la variable d'une fonction (x en mode Func) sans passer par ALPHA.</p>
   <h3>Réinitialiser la mémoire</h3>
   <p>${K('2nd','orange')} + ${K('+')} (fonction MEM) → <strong>7: Reset</strong> permet de tout remettre à zéro (variables, listes, programmes) si la calculatrice se comporte bizarrement. À utiliser avec précaution : cela efface aussi les programmes personnels.</p>
+  `
+},
+{
+  id:'complexes', label:'Nombres complexes', crumb:'MODE A+Bi · i',
+  sub:'Calculer avec des nombres complexes, module et argument.',
+  html:`
+  <h3>Activer le mode complexe</h3>
+  <p>Par défaut, la calculatrice reste en mode réel (elle refuse √(−1)). Pour calculer avec des complexes :</p>
+  <ol class="steps">
+    <li>Appuie sur ${K('MODE')}.</li>
+    <li>Descends sur la ligne <strong>Real / a+bi / re^θi</strong>.</li>
+    <li>Choisis <strong>a+bi</strong> (forme algébrique) avec ${K('▶')} puis ${K('ENTER')}.</li>
+  </ol>
+  <h3>Écrire un nombre complexe</h3>
+  <p>La touche ${K('i')} s'obtient par ${K('2nd','orange')} + ${K('.')} (point). Tape directement l'écriture algébrique :</p>
+  <div class="calc-out">3+2i ENTER → 3+2i
+(2+i)*(1-i) ENTER → 3-i</div>
+  <h3>Module et argument</h3>
+  <p>Dans le menu ${K('MATH')} → sous-menu <strong>CPX</strong> (complexe) :</p>
+  <ul>
+    <li><strong>abs(</strong> : calcule le module.</li>
+    <li><strong>angle(</strong> : calcule l'argument (en radians ou degrés selon le réglage MODE).</li>
+    <li><strong>conj(</strong> : calcule le conjugué.</li>
+  </ul>
+  <div class="calc-out">MATH CPX abs( 3+4i ) ENTER → 5
+MATH CPX angle( 1+i ) ENTER → .785... (π/4 rad)</div>
+  <div class="warn"><b>Erreur fréquente</b>Si un calcul avec des complexes renvoie ERR:NONREAL ANS, c'est que le mode MODE est resté sur <strong>Real</strong> : repasse-le sur <strong>a+bi</strong>.</div>
+  `
+},
+{
+  id:'suites', label:'Suites numériques', crumb:'MODE SEQ · u(n)',
+  sub:'Définir une suite par récurrence et afficher ses termes.',
+  html:`
+  <h3>Passer en mode suite</h3>
+  <ol class="steps">
+    <li>${K('MODE')} → sélectionne <strong>Seq</strong> sur la ligne Func/Par/Pol/Seq, valide.</li>
+    <li>${K('Y=')} affiche alors des lignes u(n), v(n) au lieu de Y1, Y2.</li>
+  </ol>
+  <h3>Définir une suite par récurrence</h3>
+  <p>Exemple : u(n) = u(n−1) + 3, avec u(0) = 1.</p>
+  <ol class="steps">
+    <li>Sur la ligne <strong>nMin=</strong>, laisse 0 (premier indice calculé).</li>
+    <li>Sur <strong>u(n)=</strong>, tape la relation en utilisant <strong>u(n−1)</strong> (touche ${K('2nd','orange')}+${K('7')} pour u, puis (n-1) avec ${K('X,T,θ,n')} pour n).</li>
+    <li>Sur <strong>u(nMin)=</strong>, tape la valeur initiale : 1.</li>
+  </ol>
+  <div class="calc-out">nMin=0
+u(n)=u(n-1)+3
+u(nMin)={1}</div>
+  <h3>Afficher les termes</h3>
+  <p>${K('2nd','orange')} + ${K('GRAPH')} (TABLE) affiche les valeurs successives de u(n), colonne par colonne, exactement comme pour une fonction classique. ${K('GRAPH')} trace le nuage de points de la suite (utile pour observer une convergence).</p>
+  <div class="tip"><b>Astuce</b>Pour lire directement une valeur, ex. u(10) : depuis l'écran de calcul, tape ${K('2nd','orange')}+${K('7')} (u), ouvre la parenthèse, 10, ferme, ${K('ENTER')}.</div>
+  `
+},
+{
+  id:'equations', label:'Résoudre une équation', crumb:'SOLVER · zero',
+  sub:'Trouver une solution numérique avec le Solver ou graphiquement.',
+  html:`
+  <h3>Le Solver numérique</h3>
+  <p>Pour résoudre une équation du type f(x) = 0 sans passer par un graphique :</p>
+  <ol class="steps">
+    <li>${K('MATH')} → descends jusqu'à <strong>0: Solver...</strong>, valide.</li>
+    <li>Sur la ligne <strong>eqn:0=</strong>, tape l'expression (tout doit être ramené à "= 0"), ex pour 2x+3=7 : tape 2X+3-7.</li>
+    <li>Appuie sur ${K('ENTER')} : une ligne X= apparaît avec une valeur de départ (souvent 0).</li>
+    <li>Place le curseur sur cette ligne, tape une valeur de départ si besoin, puis ${K('ALPHA','green')} + ${K('ENTER')} (fonction SOLVE).</li>
+  </ol>
+  <div class="calc-out">eqn: 0=2X+3-7
+X=2   (solution trouvée)</div>
+  <h3>Résoudre graphiquement : outil zero</h3>
+  <p>Autre méthode, utile pour "voir" la solution : trace f(x) dans ${K('Y=')}, puis ${K('2nd','orange')}+${K('TRACE')} (CALC) → <strong>2: zero</strong>. La calculatrice demande un encadrement (Left bound / Right bound / Guess) puis affiche la coordonnée x exacte du point où la courbe coupe l'axe des abscisses — c'est la solution de f(x) = 0.</p>
+  <h3>Inéquations : lire le signe sur le graphique</h3>
+  <p>La TI‑83 ne résout pas directement les inéquations, mais le graphique permet de les lire visuellement : après avoir tracé f(x), utilise ${K('TRACE')} pour repérer les intervalles où la courbe est au-dessus (f(x) &gt; 0) ou en-dessous (f(x) &lt; 0) de l'axe des x, en t'aidant des zéros trouvés avec l'outil <strong>zero</strong> comme bornes des intervalles.</p>
+  `
+},
+{
+  id:'listes', label:'Listes (opérations)', crumb:'L1 L2 L3 · SEQ(',
+  sub:'Créer une liste de nombres et faire des calculs dessus.',
+  html:`
+  <h3>Créer une liste rapidement</h3>
+  <p>Une liste s'écrit entre accolades, valeurs séparées par des virgules, puis stockée avec ${K('STO▶')} :</p>
+  <div class="calc-out">{1,2,3,4,5} STO▶ 2nd 1 ENTER → stockée dans L1</div>
+  <p>${K('2nd','orange')} + ${K('1')}, ${K('2')}, ${K('3')}... donnent un accès direct à L1, L2, L3, jusqu'à L6.</p>
+  <h3>Générer une liste avec seq(</h3>
+  <p>Pour générer automatiquement une liste de valeurs (ex : les entiers de 1 à 10) : ${K('2nd','orange')} + ${K('STAT')} → menu <strong>OPS</strong> → <strong>5: seq(</strong>.</p>
+  <div class="calc-out">seq(X,X,1,10,1) ENTER → {1,2,3,4,5,6,7,8,9,10}</div>
+  <p>Les paramètres sont, dans l'ordre : l'expression, la variable, le départ, la fin, le pas.</p>
+  <h3>Calculer sur une liste entière</h3>
+  <p>Toute opération appliquée à une liste s'applique terme à terme, sans boucle à écrire :</p>
+  <div class="calc-out">L1*2 ENTER → {2,4,6,8,10}
+L1+L2 ENTER → addition terme à terme</div>
+  <h3>Somme, moyenne, taille</h3>
+  <p>Dans ${K('2nd','orange')}+${K('STAT')} → menu <strong>MATH</strong> :</p>
+  <ul>
+    <li><strong>sum(</strong> : somme de tous les termes de la liste.</li>
+    <li><strong>mean(</strong> : moyenne de la liste.</li>
+  </ul>
+  <div class="tip"><b>Lien avec les stats</b>Ces mêmes listes L1, L2... sont directement utilisées par le menu STAT pour les statistiques et les régressions (voir la leçon Statistiques).</div>
   `
 },
 {
@@ -737,6 +956,32 @@ A*2 ENTER → 30</div>
   `
 },
 {
+  id:'trigo', label:'Trigonométrie & angles', crumb:'SIN COS TAN · DMS',
+  sub:'Fonctions trigonométriques, réciproques et conversion d’angles.',
+  html:`
+  <h3>Vérifier l'unité d'angle avant tout calcul</h3>
+  <p>Touche ${K('MODE')}, ligne <strong>Radian / Degree</strong> : c'est le réglage le plus important en trigonométrie, à vérifier <strong>avant</strong> chaque calcul. Voir aussi la leçon Démarrage & réglages.</p>
+  <h3>Sinus, cosinus, tangente</h3>
+  <p>Touches ${K('SIN')}, ${K('COS')}, ${K('TAN')}, suivies de la valeur de l'angle puis ${K(')')} ${K('ENTER')} :</p>
+  <div class="calc-out">(mode Degree)
+SIN 30 ) ENTER → .5
+COS 60 ) ENTER → .5
+TAN 45 ) ENTER → 1</div>
+  <h3>Fonctions réciproques (arcsin, arccos, arctan)</h3>
+  <p>${K('2nd','orange')} + ${K('SIN')} / ${K('COS')} / ${K('TAN')} donnent respectivement sin⁻¹, cos⁻¹, tan⁻¹, pour retrouver un angle à partir d'un rapport :</p>
+  <div class="calc-out">2nd SIN .5 ) ENTER → 30   (en mode Degree)</div>
+  <h3>Convertir degrés ↔ radians</h3>
+  <p>Sans changer le mode général, tu peux forcer l'unité d'un angle ponctuellement grâce aux symboles du menu ${K('2nd','orange')}+${K('APPS')} (ANGLE) :</p>
+  <ul>
+    <li><strong>°</strong> : force un angle en degrés, même en mode Radian.</li>
+    <li><strong>ʳ</strong> : force un angle en radians, même en mode Degree.</li>
+    <li><strong>▶DMS</strong> : convertit un angle décimal en degrés-minutes-secondes.</li>
+  </ul>
+  <div class="calc-out">(mode Radian) 90° ENTER → 1.570796327</div>
+  <div class="tip"><b>À retenir</b>Ces symboles forcés (°, ʳ) évitent d'avoir à changer le MODE juste pour un seul calcul ponctuel.</div>
+  `
+},
+{
   id:'stat', label:'Statistiques (STAT)', crumb:'STAT · LISTES · RÉGRESSION',
   sub:'Entrer des données, calculer moyenne/écart-type, ajuster une régression.',
   html:`
@@ -763,6 +1008,38 @@ A*2 ENTER → 30</div>
     <li>La calculatrice affiche les coefficients <strong>a</strong> (pente) et <strong>b</strong> (ordonnée à l'origine), ainsi que r² (qualité de l'ajustement).</li>
   </ol>
   <div class="tip"><b>Astuce</b>Pour visualiser le nuage de points avec la droite de régression : ${K('2nd','orange')} + ${K('Y=')} (fonction STAT PLOT) active un tracé de type nuage de points, puis ${K('GRAPH')} affiche les points et, si tu as stocké l'équation dans Y1, la droite ajustée en même temps.</div>
+  `
+},
+{
+  id:'probabilites', label:'Probabilités & lois', crumb:'DISTR · normalcdf · binompdf',
+  sub:'Calculatrice de probabilités : loi normale, loi binomiale, combinaisons.',
+  html:`
+  <h3>Le menu DISTR</h3>
+  <p>${K('2nd','orange')} + ${K('VARS')} (fonction DISTR) ouvre le menu des lois de probabilité.</p>
+  <h3>Loi normale</h3>
+  <ul>
+    <li><strong>normalcdf(</strong> : probabilité qu'une variable suivant une loi normale soit comprise entre deux bornes.</li>
+    <li><strong>invNorm(</strong> : opération inverse, trouve la valeur pour une probabilité donnée.</li>
+  </ul>
+  <div class="calc-out">normalcdf(-1E99,1.96,0,1) ENTER → .975
+invNorm(.975,0,1) ENTER → 1.96</div>
+  <p>Les paramètres de normalcdf sont : borne basse, borne haute, moyenne, écart-type. <strong>-1E99</strong> (touche ${K('2nd','orange')}+${K(',')} pour E) simule "moins l'infini".</p>
+  <h3>Loi binomiale</h3>
+  <ul>
+    <li><strong>binompdf(n,p,k)</strong> : probabilité d'obtenir exactement k succès.</li>
+    <li><strong>binomcdf(n,p,k)</strong> : probabilité d'obtenir au plus k succès.</li>
+  </ul>
+  <div class="calc-out">binompdf(10,.5,4) ENTER → probabilité d'exactement 4 succès sur 10
+binomcdf(10,.5,4) ENTER → probabilité d'au plus 4 succès sur 10</div>
+  <h3>Combinaisons et arrangements</h3>
+  <p>Touche ${K('MATH')} → menu <strong>PRB</strong> :</p>
+  <ul>
+    <li><strong>nCr</strong> : nombre de combinaisons (n parmi r). Tape n, MATH PRB nCr, r, ENTER.</li>
+    <li><strong>nPr</strong> : nombre d'arrangements.</li>
+    <li><strong>!</strong> : factorielle.</li>
+  </ul>
+  <div class="calc-out">5 MATH PRB nCr 2 ENTER → 10   (5 choisir 2)
+5 MATH PRB ! ENTER → 120   (5!)</div>
   `
 },
 {
@@ -978,6 +1255,10 @@ async function sendQuestion(){
       })
     });
     const data = await response.json();
+    if(!response.ok || data.type === 'error'){
+      const msg = (data.error && data.error.message) ? data.error.message : `Erreur ${response.status}`;
+      throw new Error(msg);
+    }
     const textBlocks = (data.content || []).filter(b=>b.type==='text').map(b=>b.text);
     const answer = textBlocks.join('\n').trim() || "Je n'ai pas pu générer de réponse, réessaie.";
     pending.classList.remove('pending');
@@ -985,8 +1266,9 @@ async function sendQuestion(){
     chatHistory.push({role:'assistant', content:answer});
   }catch(err){
     pending.classList.remove('pending');
-    pending.textContent = "Connexion impossible pour le moment. Réessaie dans un instant.";
-    console.error(err);
+    pending.textContent = "Petit souci de connexion à l'assistant — réessaie dans quelques secondes.";
+    console.error('Erreur assistant TI-83 :', err);
+    chatHistory.pop(); // retire la question ratée pour ne pas casser l'historique
   }finally{
     chatSend.disabled = false;
     chatBody.scrollTop = chatBody.scrollHeight;
