@@ -1266,9 +1266,9 @@ async function sendQuestion(){
     chatHistory.push({role:'assistant', content:answer});
   }catch(err){
     pending.classList.remove('pending');
-    pending.textContent = "Petit souci de connexion à l'assistant — réessaie dans quelques secondes.";
+    pending.textContent = "Erreur technique : " + (err && err.message ? err.message : String(err));
     console.error('Erreur assistant TI-83 :', err);
-    chatHistory.pop(); // retire la question ratée pour ne pas casser l'historique
+    chatHistory.pop();
   }finally{
     chatSend.disabled = false;
     chatBody.scrollTop = chatBody.scrollHeight;
