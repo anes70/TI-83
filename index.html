@@ -403,6 +403,19 @@ main{
 }
 .chat-msg.assistant.pending{color:var(--screen-text-dim);font-style:italic;}
 .chat-msg strong{color:#1a2410;}
+.chat-jump{
+  display:block;
+  margin-top:8px;
+  font-family:var(--mono);
+  font-size:11px;
+  background:none;
+  border:1px solid #2c3820;
+  color:#2c3820;
+  border-radius:14px;
+  padding:5px 10px;
+  cursor:pointer;
+}
+.chat-jump:hover{background:rgba(0,0,0,0.06);}
 .chat-msg code{
   font-family:var(--mono);
   background:rgba(0,0,0,0.08);
@@ -559,10 +572,10 @@ main{
 
 <div class="chat-panel" id="chatPanel">
   <div class="chat-head">
-    <div class="chat-head-title">Assistant TI‑83<span>Répond à partir du guide uniquement</span></div>
+    <div class="chat-head-title">Assistant TI‑83<span>Recherche dans le guide uniquement</span></div>
     <button class="chat-close" id="chatClose">✕</button>
   </div>
-  <div class="chat-scope">Ne cherche pas sur internet — seulement dans les 14 leçons de ce site</div>
+  <div class="chat-scope">Ne cherche pas sur internet — seulement dans les 21 leçons de ce site</div>
   <div class="chat-body" id="chatBody">
     <div class="chat-empty" id="chatEmpty">Pose une question sur une manipulation de la TI‑83 vue dans le guide, ex. « comment je stocke un nombre dans une variable ? »</div>
   </div>
@@ -1182,31 +1195,70 @@ document.getElementById('nextBtn').addEventListener('click', ()=>{ if(current<se
 
 loadProgress();
 
-// ---------- Assistant IA (répond uniquement à partir du contenu du guide) ----------
+// ---------- Assistant : recherche locale dans le contenu du guide ----------
+// Aucun appel réseau : fonctionne sur n'importe quel hébergement, pas seulement dans claude.ai.
 function stripHtml(html){
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
   return tmp.textContent.replace(/\s+/g,' ').trim();
 }
+function normalize(str){
+  return str.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'') // enlève les accents
+    .replace(/[^a-z0-9\s]/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+const STOPWORDS = new Set(['le','la','les','un','une','des','de','du','et','ou','a','au','aux','ce','cet','cette','ces','je','tu','il','elle','on','nous','vous','ils','elles','que','qui','quoi','comment','pourquoi','est','sont','faire','fais','fait','pour','avec','sur','dans','par','plus','comment','ca','ça','c','est-ce','svp','stp']);
 
-// Concatène tout le contenu réel des 14 leçons : c'est la SEULE base de connaissance de l'IA.
-const KNOWLEDGE_BASE = sections.map((s,i)=>
-  `### Leçon ${i+1} — ${s.label}\n${stripHtml(s.html)}`
-).join('\n\n');
+// Découpe chaque leçon en petits blocs indexables (paragraphes, listes, exemples, encadrés)
+const SEARCH_INDEX = [];
+sections.forEach((s,i)=>{
+  const tmp = document.createElement('div');
+  tmp.innerHTML = s.html;
+  const blockEls = tmp.querySelectorAll('p, li, .calc-out, .tip, .warn, h3');
+  let currentH3 = '';
+  blockEls.forEach(el=>{
+    if(el.tagName === 'H3'){ currentH3 = el.textContent.trim(); return; }
+    const text = el.textContent.replace(/\s+/g,' ').trim();
+    if(text.length < 8) return;
+    SEARCH_INDEX.push({
+      sectionIndex:i,
+      sectionLabel:s.label,
+      subheading: currentH3,
+      text,
+      norm: normalize(text)
+    });
+  });
+});
 
-const SYSTEM_PROMPT = `Tu es l'assistant intégré au site "Maîtriser la TI-83", un guide en français composé de 14 leçons.
+function searchGuide(query){
+  const words = normalize(query).split(' ').filter(w=>w.length>=2 && !STOPWORDS.has(w));
+  if(words.length===0) return [];
+  const scored = SEARCH_INDEX.map(block=>{
+    let score = 0;
+    words.forEach(w=>{
+      if(block.norm.includes(w)) score += w.length>=4 ? 2 : 1;
+      if(block.sectionLabel && normalize(block.sectionLabel).includes(w)) score += 2;
+    });
+    return {block, score};
+  }).filter(x=>x.score>0);
+  scored.sort((a,b)=>b.score-a.score);
+  return scored.slice(0,3);
+}
 
-RÈGLE ABSOLUE : tu dois répondre UNIQUEMENT en te basant sur le contenu du guide fourni ci-dessous, entre les balises <guide>. N'utilise aucune autre connaissance, même si tu en sais plus par ailleurs sur les calculatrices TI-83. Ne cherche jamais d'information ailleurs : ta seule source est ce guide.
-
-Si la réponse à la question se trouve dans le guide : réponds de façon claire et concise (quelques phrases ou une courte liste d'étapes), dans le même style que le guide (mentionne les touches comme 2nd, ALPHA, ENTER telles qu'elles apparaissent dans le texte), et indique entre parenthèses le numéro et le nom de la leçon concernée.
-
-Si la réponse ne se trouve PAS dans le guide : dis-le explicitement et clairement ("Ce point n'est pas couvert dans ce guide."), sans inventer de réponse. Tu peux éventuellement suggérer la leçon la plus proche si une leçon voisine peut aider, mais sans donner d'information qui n'y figure pas.
-
-Reste bref : 2 à 5 phrases maximum, sauf si une liste d'étapes numérotées est plus claire.
-
-<guide>
-${KNOWLEDGE_BASE}
-</guide>`;
+function buildAnswer(query){
+  const results = searchGuide(query);
+  if(results.length===0){
+    return { text:"Ce point n'est pas couvert dans ce guide. Essaie de reformuler avec un mot-clé plus proche du vocabulaire de la calculatrice (ex. « puissance », « graphique », « stocker une variable »...).", sectionIndex:null };
+  }
+  // Regroupe les meilleurs extraits, en évitant les doublons du même bloc
+  const top = results.slice(0,2).map(r=>r.block);
+  const bestSection = top[0].sectionIndex;
+  const parts = top.map(b=> b.text ).join(' — ');
+  const label = sections[bestSection].label;
+  const num = bestSection+1;
+  return { text: `${parts} (Leçon ${num} — ${label})`, sectionIndex: bestSection };
+}
 
 let chatHistory = [];
 const chatBody = document.getElementById('chatBody');
@@ -1223,56 +1275,49 @@ document.getElementById('chatClose').addEventListener('click', ()=>{
   chatPanel.classList.remove('open');
 });
 
-function addMsg(role, text){
+function addMsg(role, text, sectionIndex){
   if(chatEmpty) chatEmpty.remove();
   const div = document.createElement('div');
   div.className = 'chat-msg ' + role;
   div.textContent = text;
+  if(role==='assistant' && sectionIndex!==null && sectionIndex!==undefined){
+    const jump = document.createElement('button');
+    jump.className = 'chat-jump';
+    jump.textContent = 'Ouvrir la leçon →';
+    jump.addEventListener('click', ()=>{
+      current = sectionIndex; render(); chatPanel.classList.remove('open');
+    });
+    div.appendChild(jump);
+  }
   chatBody.appendChild(div);
   chatBody.scrollTop = chatBody.scrollHeight;
   return div;
 }
 
-async function sendQuestion(){
+function sendQuestion(){
   const q = chatInput.value.trim();
   if(!q) return;
   chatInput.value = '';
-  chatSend.disabled = true;
   addMsg('user', q);
-  chatHistory.push({role:'user', content:q});
+
+  const answer = buildAnswer(q);
+  // petit délai simulé pour que ça ne semble pas instantané/robotique
   const pending = addMsg('assistant', '…');
   pending.classList.add('pending');
-
-  try{
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({
-        model:'claude-sonnet-4-6',
-        max_tokens:1000,
-        system: SYSTEM_PROMPT,
-        messages: chatHistory
-      })
-    });
-    const data = await response.json();
-    if(!response.ok || data.type === 'error'){
-      const msg = (data.error && data.error.message) ? data.error.message : `Erreur ${response.status}`;
-      throw new Error(msg);
+  setTimeout(()=>{
+    pending.classList.remove('pending');
+    pending.textContent = answer.text;
+    if(answer.sectionIndex!==null){
+      const jump = document.createElement('button');
+      jump.className = 'chat-jump';
+      jump.textContent = 'Ouvrir la leçon →';
+      jump.addEventListener('click', ()=>{
+        current = answer.sectionIndex; render(); chatPanel.classList.remove('open');
+      });
+      pending.appendChild(jump);
     }
-    const textBlocks = (data.content || []).filter(b=>b.type==='text').map(b=>b.text);
-    const answer = textBlocks.join('\n').trim() || "Je n'ai pas pu générer de réponse, réessaie.";
-    pending.classList.remove('pending');
-    pending.textContent = answer;
-    chatHistory.push({role:'assistant', content:answer});
-  }catch(err){
-    pending.classList.remove('pending');
-    pending.textContent = "Erreur technique : " + (err && err.message ? err.message : String(err));
-    console.error('Erreur assistant TI-83 :', err);
-    chatHistory.pop();
-  }finally{
-    chatSend.disabled = false;
     chatBody.scrollTop = chatBody.scrollHeight;
-  }
+  }, 280);
 }
 
 chatSend.addEventListener('click', sendQuestion);
